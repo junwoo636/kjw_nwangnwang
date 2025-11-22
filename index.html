@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cat Quest - Platformer Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      image-rendering: pixelated;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: crisp-edges;
+    }
+
+    body {
+      font-family: 'Press Start 2P', monospace;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #87CEEB 0%, #98D8C8 100%);
+    }
+
+    #game-container {
+      position: relative;
+      width: 800px;
+      height: 600px;
+    }
+
+    #game-canvas {
+      border: 8px solid #000;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      background: #87CEEB;
+      image-rendering: pixelated;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #FFF;
+      text-shadow: 2px 2px 0 #000;
+      font-size: 14px;
+      z-index: 10;
+    }
+
+    #score-display {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    #hearts-display {
+      display: flex;
+      gap: 5px;
+    }
+
+    .heart {
+      width: 20px;
+      height: 20px;
+      color: #FF0000;
+    }
+
+    #powerup-indicator {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 10px;
+      border-radius: 8px;
+      color: #FFD700;
+      text-shadow: 2px 2px 0 #000;
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    #world-name {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #FFF;
+      text-shadow: 3px 3px 0 #000;
+      font-size: 16px;
+      z-index: 10;
+    }
+
+    #menu-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #FFF;
+      text-shadow: 4px 4px 0 #000;
+      z-index: 20;
+    }
+
+    #menu-screen h1 {
+      font-size: 48px;
+      margin-bottom: 20px;
+      color: #FFD700;
+      animation: bounce 1s infinite;
+    }
+
+    #menu-screen p {
+      margin-bottom: 10px;
+    }
+
+    .cat-icon {
+      font-size: 64px;
+      margin: 20px 0;
+    }
+
+    button {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      padding: 15px 30px;
+      background: #FFD700;
+      border: 4px solid #000;
+      color: #000;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #000;
+      margin: 5px;
+      transition: transform 0.1s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    button:active {
+      transform: scale(0.95);
+    }
+
+    .button-green {
+      background: #4CAF50;
+      color: #FFF;
+    }
+
+    .button-red {
+      background: #F44336;
+      color: #FFF;
+    }
+
+    #overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      color: #FFF;
+      text-shadow: 3px 3px 0 #000;
+    }
+
+    #overlay h2 {
+      font-size: 36px;
+      margin-bottom: 30px;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-20px); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" width="800" height="600"></canvas>
+    
+    <!-- UI Overlay -->
+    <div id="ui-overlay">
+      <div id="score-display">
+        <span>🐟</span>
+        <span id="score">0</span>
+      </div>
+      <div id="hearts-display"></div>
+    </div>
+
+    <div id="powerup-indicator">
+      <span id="powerup-icon"></span>
+      <span id="powerup-time"></span>
+    </div>
+
+    <div id="world-name"></div>
+
+    <!-- Title Screen -->
+    <div id="menu-screen">
+      <h1>CAT QUEST</h1>
+      <p style="font-size: 16px; margin-bottom: 40px;">새끼 고양이들을 구출하세요!</p>
+      <div class="cat-icon">😺</div>
+      <p style="font-size: 12px;">A/D 또는 ← → - 좌우 이동</p>
+      <p style="font-size: 12px;">SPACE 또는 ↑ - 점프 (더블 점프!)</p>
+      <p style="font-size: 12px; margin-bottom: 30px;">ESC - 일시정지</p>
+      <button onclick="startGame()">게임 시작</button>
+    </div>
+
+    <!-- Pause/GameOver Overlay -->
+    <div id="overlay">
+      <h2 id="overlay-title"></h2>
+      <p id="overlay-message" style="font-size: 16px; margin-bottom: 30px;"></p>
+      <div id="overlay-buttons"></div>
+    </div>
+  </div>
+
+  <script>
+    // Audio Context for sound effects and music
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    let bgMusic = null;
+    let musicGainNode = null;
+    let isMusicPlaying = false;
+
+    // Sound effect generator
+    function playSound(type) {
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      switch(type) {
+        case 'jump':
+          oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.1);
+          gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.1);
+          break;
+          
+        case 'coin':
+          oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(1200, audioContext.currentTime + 0.05);
+          gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.1);
+          break;
+          
+        case 'powerup':
+          oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(800, audioContext.currentTime + 0.1);
+          oscillator.frequency.exponentialRampToValueAtTime(1200, audioContext.currentTime + 0.2);
+          gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.3);
+          break;
+          
+        case 'hit':
+          oscillator.type = 'sawtooth';
+          oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.2);
+          gainNode.gain.setValueAtTime(0.4, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.2);
+          break;
+          
+        case 'attack':
+          oscillator.type = 'square';
+          oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.08);
+          gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.08);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.08);
+          break;
+          
+        case 'enemy':
+          oscillator.type = 'square';
+          oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.15);
+          gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.15);
+          break;
+          
+        case 'victory':
+          const notes = [523.25, 659.25, 783.99, 1046.50]; // C, E, G, C
+          notes.forEach((freq, i) => {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.frequency.setValueAtTime(freq, audioContext.currentTime + i * 0.15);
+            gain.gain.setValueAtTime(0.2, audioContext.currentTime + i * 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + i * 0.15 + 0.3);
+            osc.start(audioContext.currentTime + i * 0.15);
+            osc.stop(audioContext.currentTime + i * 0.15 + 0.3);
+          });
+          break;
+          
+        case 'gameover':
+          const downNotes = [392, 349.23, 293.66, 261.63]; // G, F, D, C (descending)
+          downNotes.forEach((freq, i) => {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.frequency.setValueAtTime(freq, audioContext.currentTime + i * 0.2);
+            gain.gain.setValueAtTime(0.2, audioContext.currentTime + i * 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + i * 0.2 + 0.4);
+            osc.start(audioContext.currentTime + i * 0.2);
+            osc.stop(audioContext.currentTime + i * 0.2 + 0.4);
+          });
+          break;
+      }
+    }
+
+    // Background music generator (retro chiptune style)
+    function createBGMusic() {
+      if (isMusicPlaying) return;
+      
+      musicGainNode = audioContext.createGain();
+      musicGainNode.gain.value = 0.15;
+      musicGainNode.connect(audioContext.destination);
+      
+      // Melody notes (C major scale pattern)
+      const melodyPattern = [
+        523.25, 659.25, 783.99, 659.25, // C E G E
+        587.33, 739.99, 880.00, 739.99, // D F# A F#
+        523.25, 659.25, 783.99, 1046.50, // C E G C
+        987.77, 880.00, 783.99, 659.25  // B A G E
+      ];
+      
+      // Bass notes
+      const bassPattern = [
+        130.81, 130.81, 146.83, 146.83, // C C D D
+        130.81, 130.81, 146.83, 146.83  // C C D D
+      ];
+      
+      let noteIndex = 0;
+      let bassIndex = 0;
+      
+      function playMelodyNote() {
+        if (gameState !== 'playing') return;
+        
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        
+        osc.type = 'square';
+        osc.frequency.value = melodyPattern[noteIndex % melodyPattern.length];
+        
+        osc.connect(gain);
+        gain.connect(musicGainNode);
+        
+        gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+        
+        osc.start(audioContext.currentTime);
+        osc.stop(audioContext.currentTime + 0.2);
+        
+        noteIndex++;
+        setTimeout(playMelodyNote, 250);
+      }
+      
+      function playBassNote() {
+        if (gameState !== 'playing') return;
+        
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        
+        osc.type = 'triangle';
+        osc.frequency.value = bassPattern[bassIndex % bassPattern.length];
+        
+        osc.connect(gain);
+        gain.connect(musicGainNode);
+        
+        gain.gain.setValueAtTime(0.1, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4);
+        
+        osc.start(audioContext.currentTime);
+        osc.stop(audioContext.currentTime + 0.4);
+        
+        bassIndex++;
+        setTimeout(playBassNote, 500);
+      }
+      
+      isMusicPlaying = true;
+      playMelodyNote();
+      playBassNote();
+    }
+
+    function stopBGMusic() {
+      isMusicPlaying = false;
+      if (musicGainNode) {
+        musicGainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+      }
+    }
+
+    // Game constants
+    const CANVAS_WIDTH = 800;
+    const CANVAS_HEIGHT = 600;
+    const GRAVITY = 0.6;
+    const JUMP_POWER = -12;
+    const DOUBLE_JUMP_POWER = -10;
+    const MOVE_SPEED = 5;
+    const TUNA_BOOST_SPEED = 8;
+    const TILE_SIZE = 40;
+
+    // Canvas setup
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    // Game state
+    let gameState = 'title'; // title, playing, paused, cutscene, gameover, victory
+    let currentWorld = 0;
+    let currentLevel = 0;
+    let score = 0;
+    let animationId = null;
+
+    // Player state
+    let player = {
+      x: 100,
+      y: 400,
+      vx: 0,
+      vy: 0,
+      width: 32,
+      height: 32,
+      onGround: false,
+      canDoubleJump: true,
+      direction: 'right',
+      state: 'idle',
+      invincible: false,
+      powerUp: null,
+      powerUpTime: 0,
+      animFrame: 0,
+      health: 3
+    };
+
+    // Input
+    const keys = {};
+
+    // Game objects
+    let camera = { x: 0, y: 0 };
+    let enemies = [];
+    let coins = [];
+    let platforms = [];
+    let powerUps = [];
+    let projectiles = [];
+    let particles = [];
+
+    // World themes
+    const worlds = [
+      { 
+        name: '초원 지대', 
+        bg: 'linear-gradient(180deg, #87CEEB 0%, #98D8C8 100%)',
+        ground: '#4CAF50',
+        accent: '#FFD700'
+      },
+      { 
+        name: '사막 지대', 
+        bg: 'linear-gradient(180deg, #FFE5B4 0%, #F4A460 100%)',
+        ground: '#DEB887',
+        accent: '#FF6347'
+      },
+      { 
+        name: '얼음 산맥', 
+        bg: 'linear-gradient(180deg, #B0E0E6 0%, #E0F6FF 100%)',
+        ground: '#ADD8E6',
+        accent: '#00CED1'
+      },
+      { 
+        name: '정글 모험', 
+        bg: 'linear-gradient(180deg, #228B22 0%, #32CD32 100%)',
+        ground: '#006400',
+        accent: '#FFD700'
+      },
+      { 
+        name: '하늘 성', 
+        bg: 'linear-gradient(180deg, #4B0082 0%, #9370DB 100%)',
+        ground: '#708090',
+        accent: '#FFD700'
+      }
+    ];
+
+    // Initialize level
+    function initLevel() {
+      platforms = [];
+      coins = [];
+      enemies = [];
+      powerUps = [];
+      projectiles = [];
+      particles = [];
+
+      // Ground
+      for (let i = 0; i < 50; i++) {
+        platforms.push({
+          x: i * TILE_SIZE,
+          y: CANVAS_HEIGHT - TILE_SIZE,
+          width: TILE_SIZE,
+          height: TILE_SIZE,
+          type: 'ground'
+        });
+      }
+
+      // Platforms
+      const platformConfigs = [
+        { x: 200, y: 450, width: 120, count: 3 },
+        { x: 400, y: 350, width: 80, count: 2 },
+        { x: 600, y: 300, width: 120, count: 3 },
+        { x: 800, y: 400, width: 80, count: 2 },
+        { x: 1000, y: 250, width: 120, count: 3 },
+        { x: 1200, y: 350, width: 160, count: 4 },
+        { x: 1450, y: 450, width: 80, count: 2 },
+        { x: 1650, y: 300, width: 120, count: 3 }
+      ];
+
+      platformConfigs.forEach(config => {
+        for (let i = 0; i < config.count; i++) {
+          platforms.push({
+            x: config.x + (i * TILE_SIZE),
+            y: config.y,
+            width: TILE_SIZE,
+            height: TILE_SIZE,
+            type: 'platform'
+          });
+        }
+      });
+
+      // Moving platforms
+      platforms.push({
+        x: 900,
+        y: 200,
+        width: TILE_SIZE * 2,
+        height: 20,
+        type: 'moving',
+        moveRange: 150,
+        moveSpeed: 2,
+        direction: 1,
+        startX: 900
+      });
+
+      // Coins
+      for (let i = 0; i < 30; i++) {
+        coins.push({
+          x: 200 + (i * 60),
+          y: 200 + Math.sin(i) * 100,
+          collected: false,
+          animFrame: 0
+        });
+      }
+
+      // Enemies
+      const enemyTypes = ['mouse', 'robot', 'crow', 'hedgehog'];
+      for (let i = 0; i < 8; i++) {
+        enemies.push({
+          x: 300 + (i * 250),
+          y: CANVAS_HEIGHT - TILE_SIZE - 32,
+          vx: 2,
+          type: enemyTypes[currentWorld % enemyTypes.length],
+          width: 32,
+          height: 32,
+          alive: true,
+          animFrame: 0,
+          patrolStart: 300 + (i * 250) - 100,
+          patrolEnd: 300 + (i * 250) + 100
+        });
+      }
+
+      // Power-ups
+      powerUps.push(
+        { x: 400, y: 300, type: 'tuna', collected: false },
+        { x: 1000, y: 200, type: 'fishbone', collected: false },
+        { x: 1500, y: 250, type: 'invincible', collected: false }
+      );
+
+      player.x = 100;
+      player.y = 400;
+      player.vx = 0;
+      player.vy = 0;
+      player.health = 3;
+      player.powerUp = null;
+      player.powerUpTime = 0;
+
+      updateUI();
+    }
+
+    // UI Updates
+    function updateUI() {
+      document.getElementById('score').textContent = score;
+      
+      const heartsDisplay = document.getElementById('hearts-display');
+      heartsDisplay.innerHTML = '';
+      for (let i = 0; i < player.health; i++) {
+        heartsDisplay.innerHTML += '❤️';
+      }
+
+      document.getElementById('world-name').textContent = worlds[currentWorld].name;
+      document.body.style.background = worlds[currentWorld].bg;
+
+      if (player.powerUp) {
+        const indicator = document.getElementById('powerup-indicator');
+        indicator.style.display = 'flex';
+        
+        const icon = player.powerUp === 'tuna' ? '⚡' : 
+                     player.powerUp === 'fishbone' ? '🦴' : '🛡️';
+        document.getElementById('powerup-icon').textContent = icon;
+        document.getElementById('powerup-time').textContent = Math.ceil(player.powerUpTime / 60) + 's';
+      } else {
+        document.getElementById('powerup-indicator').style.display = 'none';
+      }
+    }
+
+    // Create particles
+    function createParticles(x, y, color, count = 5) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 0.5) * 4 - 2,
+          life: 30,
+          color
+        });
+      }
+    }
+
+    // Collision detection
+    function checkCollision(rect1, rect2) {
+      return rect1.x < rect2.x + rect2.width &&
+             rect1.x + rect1.width > rect2.x &&
+             rect1.y < rect2.y + rect2.height &&
+             rect1.y + rect1.height > rect2.y;
+    }
+
+    // Render player
+    function renderPlayer(x, y) {
+      ctx.save();
+
+      if (player.direction === 'left') {
+        ctx.translate(x + player.width, y);
+        ctx.scale(-1, 1);
+        x = 0;
+        y = 0;
+      }
+
+      if (player.invincible && Math.floor(Date.now() / 100) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+      }
+
+      // Cat body
+      ctx.fillStyle = player.powerUp === 'invincible' ? '#FFD700' : '#FF8C42';
+      ctx.fillRect(x + 8, y + 8, 16, 20);
+
+      // Cat head
+      ctx.fillRect(x + 6, y, 20, 12);
+
+      // Ears
+      ctx.fillStyle = '#FF6B35';
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y + 2);
+      ctx.lineTo(x + 6, y - 4);
+      ctx.lineTo(x + 10, y + 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x + 26, y + 2);
+      ctx.lineTo(x + 26, y - 4);
+      ctx.lineTo(x + 22, y + 2);
+      ctx.fill();
+
+      // Backpack
+      ctx.fillStyle = '#4ECDC4';
+      ctx.fillRect(x + 10, y + 10, 12, 10);
+
+      // Legs
+      const legOffset = player.state === 'run' ? Math.sin(player.animFrame * 3) * 2 : 0;
+      ctx.fillStyle = '#FF8C42';
+      ctx.fillRect(x + 8, y + 28, 6, 4);
+      ctx.fillRect(x + 18, y + 28 + legOffset, 6, 4);
+
+      // Tail
+      ctx.strokeStyle = '#FF8C42';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 24, y + 18);
+      ctx.quadraticCurveTo(x + 32, y + 10, x + 28, y);
+      ctx.stroke();
+
+      // Eyes
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x + 10, y + 4, 3, 3);
+      ctx.fillRect(x + 19, y + 4, 3, 3);
+
+      // Nose
+      ctx.fillStyle = '#FF1744';
+      ctx.fillRect(x + 15, y + 8, 2, 2);
+
+      ctx.restore();
+    }
+
+    // Render enemy
+    function renderEnemy(enemy, x, y) {
+      if (!enemy.alive) return;
+
+      ctx.fillStyle = enemy.type === 'mouse' ? '#8B7355' : 
+                      enemy.type === 'robot' ? '#708090' :
+                      enemy.type === 'crow' ? '#2F4F4F' : '#CD853F';
+
+      if (enemy.type === 'crow') {
+        ctx.fillRect(x + 6, y, 20, 12);
+        const wingFlap = Math.floor(enemy.animFrame) === 0 ? -4 : 4;
+        ctx.fillRect(x, y + 4 + wingFlap, 8, 4);
+        ctx.fillRect(x + 24, y + 4 + wingFlap, 8, 4);
+        ctx.fillStyle = '#FF6347';
+        ctx.fillRect(x + 24, y + 6, 4, 2);
+      } else if (enemy.type === 'hedgehog') {
+        ctx.fillRect(x + 4, y + 8, 24, 16);
+        ctx.fillStyle = '#8B4513';
+        for (let i = 0; i < 5; i++) {
+          ctx.fillRect(x + 4 + i * 5, y + 4, 3, 6);
+        }
+      } else {
+        ctx.fillRect(x + 8, y + 8, 16, 20);
+        ctx.fillRect(x + 6, y, 20, 12);
+
+        if (enemy.type === 'mouse') {
+          ctx.fillStyle = '#D2691E';
+          ctx.beginPath();
+          ctx.arc(x + 4, y + 2, 4, 0, Math.PI * 2);
+          ctx.arc(x + 28, y + 2, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = enemy.type === 'robot' ? '#FF0000' : '#000';
+        ctx.fillRect(x + 10, y + 4, 3, 3);
+        ctx.fillRect(x + 19, y + 4, 3, 3);
+
+        ctx.fillRect(x + 8, y + 28, 6, 4);
+        ctx.fillRect(x + 18, y + 28, 6, 4);
+      }
+    }
+
+    // Game loop
+    function gameLoop() {
+      if (gameState !== 'playing') return;
+
+      // Update player
+      const moveSpeed = player.powerUp === 'tuna' ? TUNA_BOOST_SPEED : MOVE_SPEED;
+
+      if (keys['ArrowLeft'] || keys['a']) {
+        player.vx = -moveSpeed;
+        player.direction = 'left';
+        player.state = player.onGround ? 'run' : player.state;
+      } else if (keys['ArrowRight'] || keys['d']) {
+        player.vx = moveSpeed;
+        player.direction = 'right';
+        player.state = player.onGround ? 'run' : player.state;
+      } else {
+        player.vx = 0;
+        if (player.onGround) {
+          player.state = 'idle';
+        }
+      }
+
+      // Gravity
+      player.vy += GRAVITY;
+
+      // Update position
+      player.x += player.vx;
+      player.y += player.vy;
+
+      // Platform collision
+      let wasOnGround = player.onGround;
+      player.onGround = false;
+
+      platforms.forEach(platform => {
+        if (checkCollision(player, platform)) {
+          if (player.vy > 0 && player.y + player.height - player.vy <= platform.y + 10) {
+            player.y = platform.y - player.height;
+            player.vy = 0;
+            player.onGround = true;
+            player.canDoubleJump = true;
+            player.state = player.vx !== 0 ? 'run' : 'idle';
+          } else if (player.vy < 0) {
+            player.y = platform.y + platform.height;
+            player.vy = 0;
+          } else {
+            if (player.vx > 0) {
+              player.x = platform.x - player.width;
+            } else if (player.vx < 0) {
+              player.x = platform.x + platform.width;
+            }
+            player.vx = 0;
+          }
+        }
+      });
+
+      // Keep player in bounds
+      if (player.x < 0) player.x = 0;
+      if (player.y > CANVAS_HEIGHT) {
+        player.health -= 1;
+        player.x = 100;
+        player.y = 400;
+        player.vy = 0;
+        updateUI();
+      }
+
+      // Animation frame
+      player.animFrame += 0.2;
+
+      // Power-up timer
+      if (player.powerUpTime > 0) {
+        player.powerUpTime -= 1;
+        if (player.powerUpTime === 0) {
+          player.powerUp = null;
+          player.invincible = false;
+        }
+        updateUI();
+      }
+
+      // Update camera
+      const targetX = Math.max(0, Math.min(player.x - CANVAS_WIDTH / 3, 2000 - CANVAS_WIDTH));
+      camera.x += (targetX - camera.x) * 0.1;
+
+      // Update moving platforms
+      platforms.forEach(platform => {
+        if (platform.type === 'moving') {
+          platform.x += platform.moveSpeed * platform.direction;
+
+          if (platform.x > platform.startX + platform.moveRange) {
+            platform.direction = -1;
+          } else if (platform.x < platform.startX) {
+            platform.direction = 1;
+          }
+        }
+      });
+
+      // Update enemies
+      enemies.forEach(enemy => {
+        if (!enemy.alive) return;
+
+        if (enemy.type === 'mouse' || enemy.type === 'robot') {
+          enemy.x += enemy.vx;
+
+          if (enemy.x > enemy.patrolEnd) {
+            enemy.vx = -Math.abs(enemy.vx);
+          } else if (enemy.x < enemy.patrolStart) {
+            enemy.vx = Math.abs(enemy.vx);
+          }
+        } else if (enemy.type === 'crow') {
+          enemy.y = CANVAS_HEIGHT - TILE_SIZE - 100 + Math.sin(Date.now() / 500 + enemy.x) * 30;
+          enemy.x += 1;
+        }
+
+        enemy.animFrame += 0.15;
+
+        if (checkCollision(player, enemy)) {
+          if (player.powerUp === 'invincible') {
+            enemy.alive = false;
+            createParticles(enemy.x, enemy.y, '#FF6347', 8);
+            score += 100;
+            playSound('enemy'); // Enemy defeated sound
+            updateUI();
+          } else if (player.vy > 0 && player.y < enemy.y) {
+            enemy.alive = false;
+            createParticles(enemy.x, enemy.y, '#FF6347', 8);
+            score += 100;
+            player.vy = -8;
+            playSound('enemy'); // Enemy stomped sound
+            updateUI();
+          } else if (!player.invincible) {
+            player.health -= 1;
+            player.invincible = true;
+            player.powerUpTime = 60;
+            createParticles(player.x, player.y, '#FF0000', 5);
+            playSound('hit'); // Player hit sound
+            updateUI();
+          }
+        }
+      });
+
+      // Update projectiles
+      projectiles = projectiles.map(proj => ({
+        ...proj,
+        x: proj.x + proj.vx,
+        y: proj.y + proj.vy,
+        rotation: proj.rotation + 10
+      })).filter(proj => proj.x > camera.x - 50 && proj.x < camera.x + CANVAS_WIDTH + 50);
+
+      projectiles.forEach(proj => {
+        enemies.forEach(enemy => {
+          if (enemy.alive && checkCollision(proj, enemy)) {
+            createParticles(enemy.x, enemy.y, '#FF6347', 8);
+            score += 100;
+            enemy.alive = false;
+            playSound('enemy'); // Enemy defeated by projectile sound
+            updateUI();
+          }
+        });
+      });
+
+      // Update coins
+      coins.forEach(coin => {
+        coin.animFrame += 0.2;
+
+        if (!coin.collected && checkCollision(player, { x: coin.x, y: coin.y, width: 20, height: 20 })) {
+          coin.collected = true;
+          score += 10;
+          createParticles(coin.x, coin.y, '#FFD700', 5);
+          playSound('coin'); // Coin collection sound
+          updateUI();
+        }
+      });
+
+      // Update power-ups
+      powerUps.forEach(powerUp => {
+        if (!powerUp.collected && checkCollision(player, { x: powerUp.x, y: powerUp.y, width: 30, height: 30 })) {
+          powerUp.collected = true;
+          player.powerUp = powerUp.type;
+          player.powerUpTime = powerUp.type === 'invincible' ? 180 : 300;
+          player.invincible = powerUp.type === 'invincible';
+          createParticles(powerUp.x, powerUp.y, '#00FF00', 8);
+          playSound('powerup'); // Power-up sound
+          updateUI();
+        }
+      });
+
+      // Update particles
+      particles = particles.map(p => ({
+        ...p,
+        x: p.x + p.vx,
+        y: p.y + p.vy,
+        vy: p.vy + 0.3,
+        life: p.life - 1
+      })).filter(p => p.life > 0);
+
+      // Check game over
+      if (player.health <= 0) {
+        showOverlay('gameover');
+        return;
+      }
+
+      // Check victory
+      if (player.x > 1800) {
+        if (currentLevel < 2) {
+          currentLevel++;
+          initLevel();
+        } else if (currentWorld < 4) {
+          showOverlay('cutscene');
+          return;
+        } else {
+          showOverlay('victory');
+          return;
+        }
+      }
+
+      // Render
+      render();
+
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    // Render function
+    function render() {
+      // Clear
+      ctx.fillStyle = worlds[currentWorld].bg.match(/#[0-9A-F]{6}/i)[0];
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      ctx.save();
+      ctx.translate(-camera.x, -camera.y);
+
+      // Render platforms
+      platforms.forEach(platform => {
+        ctx.fillStyle = platform.type === 'ground' ? worlds[currentWorld].ground :
+                       platform.type === 'moving' ? '#FF6347' : '#8B4513';
+        ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+
+        if (platform.type !== 'ground') {
+          ctx.strokeStyle = '#654321';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(platform.x, platform.y, platform.width, platform.height);
+        }
+      });
+
+      // Render coins
+      coins.forEach(coin => {
+        if (coin.collected) return;
+
+        const rotation = Math.abs(Math.sin(coin.animFrame));
+        const width = 20 * rotation;
+
+        ctx.fillStyle = '#FFD700';
+        ctx.fillRect(coin.x + 10 - width / 2, coin.y, width, 20);
+
+        ctx.fillStyle = '#FF6347';
+        ctx.fillRect(coin.x + 8, coin.y + 8, 4, 4);
+      });
+
+      // Render power-ups
+      powerUps.forEach(powerUp => {
+        if (powerUp.collected) return;
+
+        const bob = Math.sin(Date.now() / 200) * 3;
+
+        ctx.fillStyle = powerUp.type === 'tuna' ? '#FF69B4' :
+                        powerUp.type === 'fishbone' ? '#F0E68C' : '#00CED1';
+
+        ctx.fillRect(powerUp.x, powerUp.y + bob, 30, 30);
+
+        ctx.fillStyle = '#FFF';
+        ctx.font = '20px Arial';
+        const icon = powerUp.type === 'tuna' ? '🐟' :
+                     powerUp.type === 'fishbone' ? '🦴' : '⭐';
+        ctx.fillText(icon, powerUp.x + 5, powerUp.y + bob + 22);
+      });
+
+      // Render enemies
+      enemies.forEach(enemy => renderEnemy(enemy, enemy.x, enemy.y));
+
+      // Render projectiles
+      projectiles.forEach(proj => {
+        ctx.save();
+        ctx.translate(proj.x + 8, proj.y + 8);
+        ctx.rotate(proj.rotation * Math.PI / 180);
+        ctx.fillStyle = '#F0E68C';
+        ctx.fillRect(-8, -4, 16, 8);
+        ctx.fillStyle = '#DEB887';
+        ctx.fillRect(-6, -2, 12, 4);
+        ctx.restore();
+      });
+
+      // Render particles
+      particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.life / 30;
+        ctx.fillRect(p.x, p.y, 4, 4);
+        ctx.globalAlpha = 1;
+      });
+
+      // Render player
+      renderPlayer(player.x, player.y);
+
+      ctx.restore();
+    }
+
+    // Show overlay
+    function showOverlay(type) {
+      gameState = type;
+      const overlay = document.getElementById('overlay');
+      const title = document.getElementById('overlay-title');
+      const message = document.getElementById('overlay-message');
+      const buttons = document.getElementById('overlay-buttons');
+
+      overlay.style.display = 'flex';
+
+      if (type === 'paused') {
+        title.textContent = '일시정지';
+        message.textContent = '';
+        buttons.innerHTML = `
+          <button class="button-green" onclick="resumeGame()">계속하기</button>
+          <button class="button-red" onclick="quitToTitle()">종료</button>
+        `;
+      } else if (type === 'gameover') {
+        stopBGMusic(); // Stop music on game over
+        playSound('gameover'); // Game over sound
+        title.textContent = '게임 오버';
+        title.style.color = '#FF0000';
+        message.textContent = '점수: ' + score;
+        buttons.innerHTML = `
+          <button class="button-green" onclick="restartGame()">다시 시작</button>
+        `;
+      } else if (type === 'victory') {
+        stopBGMusic(); // Stop music on victory
+        playSound('victory'); // Victory fanfare
+        title.textContent = '승리!';
+        title.style.color = '#FFD700';
+        message.innerHTML = `새끼 고양이들을 모두 구출했습니다!<br><br>최종 점수: ${score}`;
+        buttons.innerHTML = `
+          <button onclick="quitToTitle()">처음으로</button>
+        `;
+      } else if (type === 'cutscene') {
+        playSound('victory'); // Level clear fanfare
+        title.textContent = worlds[currentWorld].name + ' 클리어!';
+        title.style.color = '#FFD700';
+        message.innerHTML = `잘했어요! 새끼 고양이들을 구출했지만<br>아직 더 많은 고양이들이 기다리고 있어요!<br><br>다음 목적지: ${worlds[currentWorld + 1]?.name}`;
+        buttons.innerHTML = `
+          <button onclick="nextWorld()">계속하기</button>
+        `;
+      }
+    }
+
+    // Game controls
+    function startGame() {
+      document.getElementById('menu-screen').classList.add('hidden');
+      gameState = 'playing';
+      initLevel();
+      createBGMusic(); // Start background music
+      gameLoop();
+    }
+
+    function pauseGame() {
+      if (gameState === 'playing') {
+        showOverlay('paused');
+      }
+    }
+
+    function resumeGame() {
+      document.getElementById('overlay').style.display = 'none';
+      gameState = 'playing';
+      if (!isMusicPlaying) createBGMusic(); // Resume music if stopped
+      gameLoop();
+    }
+
+    function restartGame() {
+      document.getElementById('overlay').style.display = 'none';
+      score = 0;
+      currentWorld = 0;
+      currentLevel = 0;
+      gameState = 'playing';
+      initLevel();
+      if (!isMusicPlaying) createBGMusic(); // Start music
+      gameLoop();
+    }
+
+    function quitToTitle() {
+      document.getElementById('overlay').style.display = 'none';
+      document.getElementById('menu-screen').classList.remove('hidden');
+      gameState = 'title';
+      score = 0;
+      currentWorld = 0;
+      currentLevel = 0;
+      stopBGMusic(); // Stop music when returning to title
+    }
+
+    function nextWorld() {
+      document.getElementById('overlay').style.display = 'none';
+      currentWorld++;
+      currentLevel = 0;
+      gameState = 'playing';
+      initLevel();
+      if (!isMusicPlaying) createBGMusic(); // Continue music
+      gameLoop();
+    }
+
+    // Keyboard events
+    window.addEventListener('keydown', (e) => {
+      keys[e.key] = true;
+
+      if (gameState === 'title' && e.key === 'Enter') {
+        startGame();
+      }
+
+      if (gameState === 'playing') {
+        if (e.key === 'Escape') {
+          pauseGame();
+        }
+
+        // Jump
+        if ((e.key === 'ArrowUp' || e.key === ' ') && player.onGround) {
+          player.vy = JUMP_POWER;
+          player.onGround = false;
+          player.canDoubleJump = true;
+          player.state = 'jump';
+          playSound('jump'); // Jump sound effect
+        } else if ((e.key === 'ArrowUp' || e.key === ' ') && !player.onGround && player.canDoubleJump) {
+          if (player.vy > 0) {
+            player.vy = DOUBLE_JUMP_POWER;
+            player.canDoubleJump = false;
+            createParticles(player.x + player.width / 2, player.y + player.height, '#FFD700', 3);
+            playSound('jump'); // Double jump sound effect
+          }
+        }
+
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key] = false;
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
